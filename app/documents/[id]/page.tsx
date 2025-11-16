@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Heart, Download, Share2, FileText, Calendar, Building2, File, Folder, BookmarkIcon, MessageCircle } from 'lucide-react';
+import { Heart, Download, Share2, FileText, Calendar, Building2, File, Folder, BookmarkIcon, MessageCircle, LinkIcon, ArrowRight } from 'lucide-react';
 
 interface Document {
   id: string;
@@ -31,6 +31,7 @@ interface Document {
   categories?: {
     name: string;
   };
+  file_size?: number;
 }
 
 interface DocumentTab {
@@ -52,7 +53,18 @@ interface Note {
 interface RelatedDoc {
   id: string;
   title: string;
+  so_hieu: string;
+  ngay_ban_hanh: string;
   tinh_trang_hieu_luc: string;
+}
+
+interface RelatedDocWithType {
+  id: string;
+  document_id: string;
+  related_document_id: string;
+  relationship_type: string;
+  description: string | null;
+  documents_related?: RelatedDoc;
 }
 
 const getFileExtension = (fileName?: string | null) => {
@@ -73,7 +85,7 @@ export default function DocumentDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
-  const [relatedDocs, setRelatedDocs] = useState<RelatedDoc[]>([]);
+  const [relatedDocs, setRelatedDocs] = useState<RelatedDocWithType[]>([]);
   const [documentTabs, setDocumentTabs] = useState<DocumentTab[]>([]);
   const [newNote, setNewNote] = useState('');
   const [user, setUser] = useState<any>(null);
@@ -85,11 +97,9 @@ export default function DocumentDetailPage() {
     const fetchUserAndData = async () => {
       const supabase = createClient();
       
-      // Get current user
       const { data: { user: currentUser } } = await supabase.auth.getUser();
       setUser(currentUser);
 
-      // Fetch document
       const { data: doc } = await supabase
         .from('documents')
         .select('*, categories(name)')
@@ -107,7 +117,6 @@ export default function DocumentDetailPage() {
       setDocumentTabs(tabs || []);
 
       if (currentUser && doc) {
-        // Check if bookmarked
         const { data: bookmark } = await supabase
           .from('bookmarks')
           .select('id')
@@ -117,7 +126,6 @@ export default function DocumentDetailPage() {
         
         setIsBookmarked(!!bookmark);
 
-        // Fetch user's notes
         const { data: userNotes } = await supabase
           .from('notes')
           .select('*')
@@ -128,14 +136,15 @@ export default function DocumentDetailPage() {
         setNotes(userNotes || []);
       }
 
-      // Fetch related documents
       if (doc) {
         const { data: related } = await supabase
-          .from('documents')
-          .select('id, title, tinh_trang_hieu_luc')
-          .eq('category_id', doc.category_id)
-          .neq('id', docId)
-          .limit(5);
+          .from('related_documents')
+          .select(`
+            *,
+            documents_related:related_document_id(id, title, so_hieu, ngay_ban_hanh, tinh_trang_hieu_luc)
+          `)
+          .eq('document_id', docId)
+          .order('display_order', { ascending: true });
         
         setRelatedDocs(related || []);
       }
@@ -292,31 +301,149 @@ export default function DocumentDetailPage() {
     </div>
   );
 
-  const renderRelatedDocuments = () => (
-    <div className="space-y-2">
-      {relatedDocs.map((doc) => (
-        <Link
-          key={doc.id}
-          href={`/documents/${doc.id}`}
-          className="flex items-center gap-3 rounded-lg p-3 hover:bg-gray-100 transition-colors"
-        >
-          <FileText className="h-4 w-4 text-gray-400 flex-shrink-0" />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-gray-900 truncate">{doc.title}</p>
-            <span className={`text-xs ${getStatusColor(doc.tinh_trang_hieu_luc)}`}>
-              {doc.tinh_trang_hieu_luc}
-            </span>
+  const renderRelatedDocuments = () => {
+    const grouped = relatedDocs.reduce((acc, rel) => {
+      if (!acc[rel.relationship_type]) {
+        acc[rel.relationship_type] = [];
+      }
+      acc[rel.relationship_type].push(rel);
+      return acc;
+    }, {} as Record<string, RelatedDocWithType[]>);
+
+    return (
+      <div className="space-y-6">
+        {Object.entries(grouped).map(([type, docs]) => (
+          <div key={type}>
+            <h3 className="text-sm font-semibold text-gray-700 mb-3 pb-2 border-b">{type}</h3>
+            <div className="space-y-2">
+              {docs.map((rel) => (
+                <Link
+                  key={rel.id}
+                  href={`/documents/${rel.related_document_id}`}
+                  className="flex items-center gap-3 rounded-lg p-3 hover:bg-gray-100 transition-colors group"
+                >
+                  <FileText className="h-4 w-4 text-gray-400 flex-shrink-0 group-hover:text-gray-600" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-900 truncate">{rel.documents_related?.title}</p>
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {rel.documents_related?.so_hieu && (
+                        <span className="text-xs text-gray-500">{rel.documents_related.so_hieu}</span>
+                      )}
+                      {rel.documents_related?.ngay_ban_hanh && (
+                        <span className="text-xs text-gray-500">
+                          {new Date(rel.documents_related.ngay_ban_hanh).toLocaleDateString('vi-VN')}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {rel.documents_related?.tinh_trang_hieu_luc && (
+                    <span className={`text-xs px-2 py-1 rounded whitespace-nowrap ${getStatusColor(rel.documents_related.tinh_trang_hieu_luc)}`}>
+                      {rel.documents_related.tinh_trang_hieu_luc}
+                    </span>
+                  )}
+                  <ArrowRight className="h-4 w-4 text-gray-300 group-hover:text-gray-400" />
+                </Link>
+              ))}
+            </div>
           </div>
-        </Link>
-      ))}
-    </div>
-  );
+        ))}
+      </div>
+    );
+  };
+
+  const renderDocumentMap = () => {
+    if (relatedDocs.length === 0) {
+      return <p className="text-sm text-gray-500 py-4">Chưa có tài liệu liên quan để tạo lược đồ.</p>;
+    }
+
+    const timeline = [
+      {
+        label: 'Văn bản trước',
+        docs: relatedDocs.filter(r => r.relationship_type === 'VB trước'),
+        icon: '←',
+      },
+      {
+        label: 'Văn bản hiện tại',
+        docs: [{ id: docId, documents_related: { title: document?.title || '', so_hieu: document?.so_hieu || '' } }],
+        icon: '●',
+      },
+      {
+        label: 'Văn bản sau',
+        docs: relatedDocs.filter(r => r.relationship_type === 'VB sau'),
+        icon: '→',
+      },
+    ];
+
+    return (
+      <div className="space-y-6">
+        {timeline.map((section) => (
+          section.docs.length > 0 && (
+            <div key={section.label}>
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-lg font-semibold text-gray-700">{section.icon}</span>
+                <h3 className="font-semibold text-gray-700">{section.label}</h3>
+              </div>
+              <div className="space-y-2 ml-6 border-l-2 border-blue-300 pl-4">
+                {section.docs.map((doc) => (
+                  <div key={doc.id} className="flex items-start gap-2">
+                    <span className="text-blue-400 mt-1">▪</span>
+                    <Link href={`/documents/${doc.related_document_id || doc.id}`} className="flex-1">
+                      <p className="text-sm font-medium text-blue-600 hover:underline truncate">
+                        {doc.documents_related?.title}
+                      </p>
+                      {doc.documents_related?.so_hieu && (
+                        <p className="text-xs text-gray-500">{doc.documents_related.so_hieu}</p>
+                      )}
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )
+        ))}
+      </div>
+    );
+  };
 
   const renderTabContent = (tab: DocumentTab) => {
     if (!document) return null;
 
     switch (tab.tab_key) {
-      case 'thuoc-tinh':
+      case 'tom-tat':
+        return (
+          <div className="prose prose-sm max-w-none">
+            <p className="whitespace-pre-wrap text-gray-700">{document.description || 'Không có tóm tắt'}</p>
+          </div>
+        );
+      case 'noi-dung':
+        return (
+          <div className="prose prose-sm max-w-none">
+            <div 
+              dangerouslySetInnerHTML={{ 
+                __html: tab.content || document.content || '<p className="text-gray-500">Không có nội dung</p>'
+              }}
+              className="text-gray-700 [&_table]:border-collapse [&_table]:w-full [&_th]:border [&_th]:border-gray-300 [&_th]:bg-gray-100 [&_th]:p-2 [&_td]:border [&_td]:border-gray-300 [&_td]:p-2 [&_img]:max-w-full [&_img]:h-auto [&_a]:text-blue-600 [&_a]:underline"
+            />
+          </div>
+        );
+      case 'vb-goc':
+        return document.file_url ? (
+          <FilePreview
+            doc={document}
+            textPreview={textPreview}
+            isPreviewLoading={isPreviewLoading}
+            previewError={previewError}
+          />
+        ) : (
+          <p className="text-sm text-gray-500">Chưa có tệp đính kèm.</p>
+        );
+      case 'tieng-anh':
+        return (
+          <div className="prose prose-sm max-w-none">
+            <p className="whitespace-pre-wrap text-gray-700">{tab.content || 'Chưa có bản dịch tiếng Anh'}</p>
+          </div>
+        );
+      case 'hieu-luc':
         return renderMetadataContent();
       case 'vb-lien-quan':
         return relatedDocs.length > 0 ? (
@@ -324,67 +451,28 @@ export default function DocumentDetailPage() {
         ) : (
           <p className="text-sm text-gray-500">Chưa có văn bản liên quan.</p>
         );
-      case 'tai-van-ban':
+      case 'luoc-do':
+        return renderDocumentMap();
+      case 'noi-dung-hop-nhat':
         return (
-          <div className="space-y-4">
-            <div className="rounded-lg bg-gray-50 p-4 text-sm text-gray-700">
-              <p className="font-semibold mb-2">Tệp đính kèm</p>
-              {document.file_url ? (
-                <div className="flex items-center gap-3">
-                  <File className="h-4 w-4 text-gray-500" />
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:gap-4">
-                    <span className="truncate max-w-xs sm:max-w-md">{document.file_name || 'Không có tên tệp'}</span>
-                    <a href={document.file_url} target="_blank" rel="noopener noreferrer">
-                      <Button variant="outline" size="sm">
-                        <Download className="h-4 w-4 mr-2" />
-                        Mở tệp
-                      </Button>
-                    </a>
-                  </div>
-                </div>
-              ) : (
-                <p>Chưa có tệp đính kèm.</p>
-              )}
-            </div>
-
-            {document.file_url && (
-              <div className="rounded-lg border border-gray-200 bg-white p-4">
-                <FilePreview
-                  doc={document}
-                  textPreview={textPreview}
-                  isPreviewLoading={isPreviewLoading}
-                  previewError={previewError}
-                />
-              </div>
-            )}
-          </div>
-        );
-      case 'toan-van':
-        return (
-          <div className="space-y-4">
-            {(tab.content || document.content) && (
-              <div className="prose prose-sm max-w-none">
-                <p className="whitespace-pre-wrap text-gray-700">{tab.content || document.content}</p>
-              </div>
-            )}
-            {document.file_url && (
-              <div className="rounded-lg border border-gray-200 bg-white p-4">
-                <FilePreview
-                  doc={document}
-                  textPreview={textPreview}
-                  isPreviewLoading={isPreviewLoading}
-                  previewError={previewError}
-                />
-              </div>
-            )}
+          <div className="prose prose-sm max-w-none">
+            <div 
+              dangerouslySetInnerHTML={{ 
+                __html: tab.content || '<p className="text-gray-500">Chưa có nội dung hợp nhất</p>'
+              }}
+              className="text-gray-700 [&_table]:border-collapse [&_table]:w-full [&_th]:border [&_th]:border-gray-300 [&_th]:bg-gray-100 [&_th]:p-2 [&_td]:border [&_td]:border-gray-300 [&_td]:p-2 [&_img]:max-w-full [&_img]:h-auto [&_a]:text-blue-600 [&_a]:underline"
+            />
           </div>
         );
       default:
         return (
           <div className="prose prose-sm max-w-none">
-            <p className="whitespace-pre-wrap text-gray-700">
-              {tab.content || 'Chưa có nội dung cho thẻ này.'}
-            </p>
+            <div 
+              dangerouslySetInnerHTML={{ 
+                __html: tab.content || '<p className="text-gray-500">Chưa có nội dung cho thẻ này</p>'
+              }}
+              className="text-gray-700 [&_table]:border-collapse [&_table]:w-full [&_th]:border [&_th]:border-gray-300 [&_th]:bg-gray-100 [&_th]:p-2 [&_td]:border [&_td]:border-gray-300 [&_td]:p-2 [&_img]:max-w-full [&_img]:h-auto [&_a]:text-blue-600 [&_a]:underline"
+            />
           </div>
         );
     }
@@ -415,64 +503,25 @@ export default function DocumentDetailPage() {
     );
   }
 
-  const baseTabs: DocumentTab[] = documentTabs.length > 0
-    ? documentTabs
-    : [{
-      id: 'default-toan-van',
-      document_id: docId,
-      tab_key: 'toan-van',
-      title: 'Toàn văn',
-      content: document.content || 'Không có nội dung',
-      sort_order: 0,
-    }];
+  const defaultTabs: DocumentTab[] = [
+    { id: 'tom-tat', document_id: docId, tab_key: 'tom-tat', title: 'Tóm tắt', content: null, sort_order: 1 },
+    { id: 'noi-dung', document_id: docId, tab_key: 'noi-dung', title: 'Nội dung', content: null, sort_order: 2 },
+    { id: 'vb-goc', document_id: docId, tab_key: 'vb-goc', title: 'VB góc', content: null, sort_order: 3 },
+    { id: 'tieng-anh', document_id: docId, tab_key: 'tieng-anh', title: 'Tiếng Anh', content: null, sort_order: 4 },
+    { id: 'hieu-luc', document_id: docId, tab_key: 'hieu-luc', title: 'Hiệu lực', content: null, sort_order: 5 },
+    { id: 'vb-lien-quan', document_id: docId, tab_key: 'vb-lien-quan', title: 'VB liên quan', content: null, sort_order: 6 },
+    { id: 'luoc-do', document_id: docId, tab_key: 'luoc-do', title: 'Lược đồ', content: null, sort_order: 7 },
+    { id: 'noi-dung-hop-nhat', document_id: docId, tab_key: 'noi-dung-hop-nhat', title: 'Nội dung hợp nhất', content: null, sort_order: 8 },
+  ];
 
-  const hasAttributesTab = baseTabs.some((tab) => tab.tab_key === 'thuoc-tinh');
-  const hasFileTab = baseTabs.some((tab) => tab.tab_key === 'tai-van-ban');
-  const hasRelatedTab = baseTabs.some((tab) => tab.tab_key === 'vb-lien-quan');
-
-  const generatedTabs: DocumentTab[] = [];
-
-  if (!hasAttributesTab) {
-    generatedTabs.push({
-      id: 'generated-attributes',
-      document_id: docId,
-      tab_key: 'thuoc-tinh',
-      title: 'Thuộc tính',
-      content: null,
-      sort_order: 98,
-    });
-  }
-
-  if (document.file_url && !hasFileTab) {
-    generatedTabs.push({
-      id: 'generated-file',
-      document_id: docId,
-      tab_key: 'tai-van-ban',
-      title: 'Tải văn bản',
-      content: null,
-      sort_order: 99,
-    });
-  }
-
-  if (relatedDocs.length > 0 && !hasRelatedTab) {
-    generatedTabs.push({
-      id: 'generated-related',
-      document_id: docId,
-      tab_key: 'vb-lien-quan',
-      title: 'VB liên quan',
-      content: null,
-      sort_order: 100,
-    });
-  }
-
-  const tabsToRender = [...baseTabs, ...generatedTabs].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-  const initialTab = tabsToRender[0]?.tab_key || 'notes';
+  const tabsToRender = documentTabs.length > 0 ? documentTabs : defaultTabs;
+  const initialTab = tabsToRender[0]?.tab_key || 'tom-tat';
 
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
 
-      <div className="mx-auto max-w-8xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mb-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -501,27 +550,31 @@ export default function DocumentDetailPage() {
                 {isBookmarked ? 'Đã lưu' : 'Lưu'}
               </Button>
               
-              {/* {document.file_url && (
+              {document.file_url && (
                 <a href={document.file_url} target="_blank" rel="noopener noreferrer">
                   <Button variant="outline" size="sm">
                     <Download className="h-4 w-4 mr-2" />
-                    Tải xuống
+                    Tải về
                   </Button>
                 </a>
-              )} */}
+              )}
             </div>
           </div>
         </div>
 
-
         <Tabs defaultValue={initialTab} className="mb-8">
-          <TabsList className="flex w-full flex-wrap gap-2">
+          <TabsList className="flex w-full flex-wrap gap-1 overflow-x-auto pb-2">
             {tabsToRender.map((tab) => (
-              <TabsTrigger key={tab.id} value={tab.tab_key}>
+              <TabsTrigger key={tab.id} value={tab.tab_key} className="whitespace-nowrap">
                 {tab.title}
               </TabsTrigger>
             ))}
-            <TabsTrigger value="notes">Ghi chú ({notes.length})</TabsTrigger>
+            <TabsTrigger value="notes" className="whitespace-nowrap">
+              Ghi chú ({notes.length})
+            </TabsTrigger>
+            <TabsTrigger value="tai-ve" className="whitespace-nowrap">
+              Tải về
+            </TabsTrigger>
           </TabsList>
 
           {tabsToRender.map((tab) => (
@@ -529,9 +582,6 @@ export default function DocumentDetailPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>{tab.title}</CardTitle>
-                  {tab.tab_key === 'toan-van' && document.description && (
-                    <CardDescription>{document.description}</CardDescription>
-                  )}
                 </CardHeader>
                 <CardContent className="pt-4">
                   {renderTabContent(tab)}
@@ -596,25 +646,42 @@ export default function DocumentDetailPage() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          {/* Download Tab */}
+          <TabsContent value="tai-ve" className="mt-4">
+            <Card>
+              <CardContent className="pt-6">
+                <div className="space-y-4">
+                  {document.file_url ? (
+                    <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border">
+                      <div className="flex items-center gap-3">
+                        <File className="h-6 w-6 text-gray-400" />
+                        <div>
+                          <p className="font-medium text-sm">{document.file_name || 'Tài liệu'}</p>
+                          <p className="text-xs text-gray-500">
+                            {document.file_size ? `${(document.file_size / 1024 / 1024).toFixed(2)} MB` : 'Kích thước không xác định'}
+                          </p>
+                        </div>
+                      </div>
+                      <a href={document.file_url} download target="_blank" rel="noopener noreferrer">
+                        <Button size="sm">
+                          <Download className="h-4 w-4 mr-2" />
+                          Tải xuống
+                        </Button>
+                      </a>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500 py-8 text-center">Chưa có tệp đính kèm để tải xuống</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
-
-
-        {/* Related Documents */}
-        {!hasRelatedTab && relatedDocs.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Văn bản liên quan</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {renderRelatedDocuments()}
-            </CardContent>
-          </Card>
-        )}
       </div>
     </div>
   );
 }
-
 
 interface FilePreviewProps {
   doc: Document;
@@ -635,7 +702,7 @@ function FilePreview({ doc, textPreview, isPreviewLoading, previewError }: FileP
   if (isImageType) {
     return (
       <div className="flex justify-center">
-        <img src={fileUrl} alt={doc.file_name || 'Tài liệu'} className="max-h-[600px] rounded-lg shadow" />
+        <img src={fileUrl || "/placeholder.svg"} alt={doc.file_name || 'Tài liệu'} className="max-h-[600px] rounded-lg shadow" />
       </div>
     );
   }

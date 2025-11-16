@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import useSWR from 'swr';
+import RichTextEditor from '@/components/rich-text-editor';
 
 interface Category {
   id: string;
@@ -45,7 +46,7 @@ const CLOUDINARY_CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
 const CLOUDINARY_UPLOAD_PRESET =
   process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'ngocdiem_law';
 
-const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // Reduced from 50MB to 10MB to match Cloudinary free tier limit
 
 const fetcher = async () => {
   const supabase = createClient();
@@ -106,14 +107,12 @@ export default function DocumentForm({ document, onClose, onSuccess }: DocumentF
       }
 
       if (file.size > MAX_FILE_SIZE_BYTES) {
-        throw new Error('Tệp vượt quá dung lượng tối đa 50MB');
+        throw new Error('Tệp vượt quá dung lượng tối đa 10MB');
       }
 
       const uploadData = new FormData();
       uploadData.append('file', file);
       uploadData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
-
-      console.log(' Starting direct Cloudinary upload:', file.name);
 
       const response = await fetch(
         `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/raw/upload`,
@@ -123,30 +122,24 @@ export default function DocumentForm({ document, onClose, onSuccess }: DocumentF
         }
       );
 
-      console.log(' Upload response status:', response.status);
-
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         const errorMessage = errorData.error || 'Upload failed';
-        console.error(' Upload error response:', errorMessage);
         throw new Error(errorMessage);
       }
 
       const data = await response.json();
-      console.log(' Upload successful:', data.secure_url);
       
       setFormData((prev) => ({
         ...prev,
         file_url: data.secure_url,
         file_name: file.name,
         file_public_id: data.public_id || '',
-        content: data.secure_url,
       }));
       
       setUploadSuccess(`Tải lên thành công: ${file.name}`);
       setTimeout(() => setUploadSuccess(null), 3000);
     } catch (error) {
-      console.error(' Upload error:', error);
       setUploadError(error instanceof Error ? error.message : 'Lỗi khi tải lên tệp. Vui lòng thử lại.');
     } finally {
       setUploading(false);
@@ -160,7 +153,6 @@ export default function DocumentForm({ document, onClose, onSuccess }: DocumentF
     setSaveSuccess(null);
 
     try {
-      // Validate required fields
       if (!formData.title.trim()) {
         throw new Error('Tiêu đề không được để trống');
       }
@@ -170,7 +162,6 @@ export default function DocumentForm({ document, onClose, onSuccess }: DocumentF
 
       const supabase = createClient();
 
-      // Get current user for uploaded_by field
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Không thể xác thực người dùng');
 
@@ -193,7 +184,6 @@ export default function DocumentForm({ document, onClose, onSuccess }: DocumentF
       };
 
       if (document?.id) {
-        // Update existing document
         const { error } = await supabase
           .from('documents')
           .update(docData)
@@ -202,7 +192,6 @@ export default function DocumentForm({ document, onClose, onSuccess }: DocumentF
         if (error) throw error;
         setSaveSuccess('Cập nhật tài liệu thành công');
       } else {
-        // Create new document
         const { error } = await supabase
           .from('documents')
           .insert([docData]);
@@ -215,7 +204,6 @@ export default function DocumentForm({ document, onClose, onSuccess }: DocumentF
         onSuccess();
       }, 1500);
     } catch (error) {
-      console.error(' Save error:', error);
       setSaveError(error instanceof Error ? error.message : 'Lỗi khi lưu tài liệu');
     } finally {
       setLoading(false);
@@ -288,12 +276,11 @@ export default function DocumentForm({ document, onClose, onSuccess }: DocumentF
             </div>
 
             <div className="mt-4">
-              <label className="block text-sm font-medium mb-1">Nội dung luật (tóm tắt)</label>
-              <Textarea
+              <label className="block text-sm font-medium mb-2">Nội dung luật (Hỗ trợ định dạng phong phú)</label>
+              <RichTextEditor
                 value={formData.content}
-                onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                placeholder="Nội dung chính của tài liệu hoặc để trống nếu tệp đã tải lên..."
-                rows={4}
+                onChange={(value) => setFormData({ ...formData, content: value })}
+                placeholder="Nội dung chính của tài liệu - bạn có thể thêm văn bản định dạng, liên kết, bảng, hình ảnh, v.v."
               />
             </div>
           </div>

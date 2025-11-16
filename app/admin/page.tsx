@@ -7,6 +7,7 @@ import Link from "next/link";
 import { BarChart3, FileText, Users, Plus } from 'lucide-react';
 import DocumentManagement from "@/components/admin/document-management";
 import CategoryManagement from "@/components/admin/category-management";
+import RelatedDocumentsManagement from "@/components/admin/related-documents-management";
 
 export default async function AdminPage() {
   const supabase = await createClient();
@@ -21,9 +22,9 @@ export default async function AdminPage() {
     .select("*")
     .eq("id", data.user.id)
     .single();
-    console.log(profile.role);
+  console.log(profile.role);
   if (profile?.role !== "admin") {
-   redirect("/dashboard");
+    redirect("/dashboard");
   }
 
   // Get stats
@@ -78,7 +79,7 @@ export default async function AdminPage() {
       </div>
 
       <Tabs defaultValue="documents" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="documents" className="flex items-center gap-2">
             <FileText className="w-4 h-4" />
             Tài liệu
@@ -86,6 +87,10 @@ export default async function AdminPage() {
           <TabsTrigger value="categories" className="flex items-center gap-2">
             <BarChart3 className="w-4 h-4" />
             Danh mục
+          </TabsTrigger>
+          <TabsTrigger value="related-docs" className="flex items-center gap-2">
+            <FileText className="w-4 h-4" />
+            VB Liên quan
           </TabsTrigger>
         </TabsList>
 
@@ -95,6 +100,10 @@ export default async function AdminPage() {
 
         <TabsContent value="categories" className="space-y-4">
           <CategoryManagement />
+        </TabsContent>
+
+        <TabsContent value="related-docs" className="space-y-4">
+          <RelatedDocumentsManagement />
         </TabsContent>
       </Tabs>
     </main>
