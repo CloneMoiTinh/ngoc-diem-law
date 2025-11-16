@@ -34,7 +34,7 @@ export default function LoginPage() {
         password,
       });
       if (error) throw error;
-      router.push("/dashboard");
+      router.push("/");
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred");
     } finally {
@@ -69,7 +69,7 @@ export default function LoginPage() {
         <div className="flex flex-col gap-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-2xl">Ngọc Diêm Law</CardTitle>
+              <CardTitle className="text-2xl">Ngọc Diễm Law</CardTitle>
               <CardDescription>
                 Login to access legal documents and consultation
               </CardDescription>

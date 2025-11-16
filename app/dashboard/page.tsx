@@ -9,7 +9,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import Link from "next/link";
-import { FileText, Bookmark, MessageSquare, BarChart3, LogOut } from 'lucide-react';
+import { FileText, Bookmark, MessageSquare, BarChart3, LogOut, Scale } from 'lucide-react';
+import Navbar from '@/components/navbar';
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -33,15 +34,10 @@ export default async function DashboardPage() {
   ]);
 
   return (
-    <main className="flex-1 w-full flex flex-col gap-6 p-6 md:p-10">
-      <div className="flex justify-between items-start">
-        <div>
-          <h1 className="text-4xl font-bold text-foreground">Chào mừng bạn trở lại</h1>
-          <p className="text-muted-foreground mt-2">
-            {profile?.full_name || data.user.email}
-          </p>
-        </div>
-      </div>
+    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+      <Navbar/>
+      {/* User */}
+      
 
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
@@ -85,7 +81,7 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className=" pt-4 grid gap-4 md:grid-cols-3">
         <Card className="hover:shadow-lg transition-shadow">
           <CardHeader>
             <div className="flex items-center gap-2">

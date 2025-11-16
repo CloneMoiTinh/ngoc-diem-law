@@ -7,9 +7,8 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: 'Ngọc Diêm Law - Thư Viện Pháp Luật Việt Nam',
+  title: 'Ngọc Diễm Law - Thư Viện Pháp Luật Việt Nam',
   description: 'Tra cứu pháp luật, luật sư tư vấn, và tài liệu pháp lý đầy đủ nhất tại Việt Nam',
-  generator: 'v0.app',
   icons: {
     icon: [
       {
@@ -37,6 +36,7 @@ export default function RootLayout({
   return (
     <html lang="vi">
       <body className={`font-sans antialiased`}>
+        <script src="https://upload-widget.cloudinary.com/latest/global/all.js" async></script>
         {children}
         <Analytics />
       </body>

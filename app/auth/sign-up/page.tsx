@@ -87,7 +87,7 @@ export default function SignUpPage() {
             <CardHeader>
               <CardTitle className="text-2xl">Create Account</CardTitle>
               <CardDescription>
-                Sign up for Ngọc Diêm Law to access legal documents
+                Sign up for Ngọc Diễm Law to access legal documents
               </CardDescription>
             </CardHeader>
             <CardContent>
