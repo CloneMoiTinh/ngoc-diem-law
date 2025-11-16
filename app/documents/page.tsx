@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams } from 'next/navigation';
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -28,7 +28,7 @@ interface Category {
   name: string;
 }
 
-function DocumentsPageContent() {
+export default function DocumentsPage() {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -184,22 +184,5 @@ function DocumentsPageContent() {
         )}
       </div>
     </div>
-  );
-}
-
-export default function DocumentsPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-slate-50">
-          <Navbar />
-          <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            <p className="text-gray-600">Đang tải...</p>
-          </div>
-        </div>
-      }
-    >
-      <DocumentsPageContent />
-    </Suspense>
   );
 }

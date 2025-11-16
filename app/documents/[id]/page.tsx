@@ -6,9 +6,9 @@ import Link from 'next/link';
 import Navbar from '@/components/navbar';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Heart, Download, Share2, FileText, Calendar, Building2, File, Folder, BookmarkIcon, MessageCircle } from 'lucide-react';
+import { Download, Bookmark, Copy, Eye, AlertCircle, FileText, MessageCircle } from 'lucide-react';
 
 interface Document {
   id: string;
@@ -25,21 +25,10 @@ interface Document {
   category_id: string;
   file_url: string;
   file_name: string;
-  file_public_id?: string | null;
   created_at: string;
-  document_tabs?: DocumentTab[];
   categories?: {
     name: string;
   };
-}
-
-interface DocumentTab {
-  id: string;
-  document_id: string;
-  tab_key: string;
-  title: string;
-  content: string | null;
-  sort_order: number | null;
 }
 
 interface Note {
@@ -49,23 +38,6 @@ interface Note {
   created_at: string;
 }
 
-interface RelatedDoc {
-  id: string;
-  title: string;
-  tinh_trang_hieu_luc: string;
-}
-
-const getFileExtension = (fileName?: string | null) => {
-  if (!fileName) return '';
-  const sanitizedName = fileName.split('?')[0] || '';
-  const parts = sanitizedName.split('.');
-  return parts.length > 1 ? (parts.pop()?.toLowerCase() || '') : '';
-};
-
-const imageExtensions = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'];
-const googleViewerExtensions = ['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'];
-const textExtensions = ['txt', 'text', 'md', 'csv', 'json'];
-
 export default function DocumentDetailPage() {
   const params = useParams();
   const docId = params.id as string;
@@ -73,19 +45,13 @@ export default function DocumentDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
-  const [relatedDocs, setRelatedDocs] = useState<RelatedDoc[]>([]);
-  const [documentTabs, setDocumentTabs] = useState<DocumentTab[]>([]);
   const [newNote, setNewNote] = useState('');
   const [user, setUser] = useState<any>(null);
-  const [textPreview, setTextPreview] = useState('');
-  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState('');
 
   useEffect(() => {
     const fetchUserAndData = async () => {
       const supabase = createClient();
       
-      // Get current user
       const { data: { user: currentUser } } = await supabase.auth.getUser();
       setUser(currentUser);
 
@@ -95,16 +61,8 @@ export default function DocumentDetailPage() {
         .select('*, categories(name)')
         .eq('id', docId)
         .single();
-
+      
       setDocument(doc);
-
-      const { data: tabs } = await supabase
-        .from('document_tabs')
-        .select('*')
-        .eq('document_id', docId)
-        .order('sort_order', { ascending: true });
-
-      setDocumentTabs(tabs || []);
 
       if (currentUser && doc) {
         // Check if bookmarked
@@ -145,37 +103,6 @@ export default function DocumentDetailPage() {
 
     fetchUserAndData();
   }, [docId]);
-
-  useEffect(() => {
-    if (!document?.file_url) return;
-
-    const extension = getFileExtension(document.file_name || document.file_url);
-
-    if (textExtensions.includes(extension)) {
-      const controller = new AbortController();
-      setIsPreviewLoading(true);
-      setPreviewError('');
-      fetch(document.file_url, { signal: controller.signal })
-        .then((response) => {
-          if (!response.ok) {
-            throw new Error('Failed to fetch file');
-          }
-          return response.text();
-        })
-        .then((content) => setTextPreview(content))
-        .catch((error) => {
-          if (error.name === 'AbortError') return;
-          setPreviewError('Không thể hiển thị nội dung tệp.');
-        })
-        .finally(() => setIsPreviewLoading(false));
-
-      return () => controller.abort();
-    }
-
-    setTextPreview('');
-    setPreviewError('');
-    setIsPreviewLoading(false);
-  }, [document?.file_url, document?.file_name]);
 
   const toggleBookmark = async () => {
     if (!user) return;
@@ -236,165 +163,29 @@ export default function DocumentDetailPage() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'Còn hiệu lực':
-        return 'bg-green-100 text-green-800';
+        return 'bg-green-50 border-green-200 text-green-700';
       case 'Hết hiệu lực':
-        return 'bg-red-100 text-red-800';
+        return 'bg-red-50 border-red-200 text-red-700';
       case 'Sắp hết hiệu lực':
-        return 'bg-yellow-100 text-yellow-800';
+        return 'bg-yellow-50 border-yellow-200 text-yellow-700';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-gray-50 border-gray-200 text-gray-700';
     }
   };
 
-  const renderMetadataContent = () => (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      {document?.so_hieu && (
-        <div>
-          <p className="text-sm font-semibold text-gray-600">Số hiệu</p>
-          <p className="text-gray-900">{document.so_hieu}</p>
-        </div>
-      )}
-
-      {document?.loai_van_ban && (
-        <div>
-          <p className="text-sm font-semibold text-gray-600">Loại văn bản</p>
-          <p className="text-gray-900">{document.loai_van_ban}</p>
-        </div>
-      )}
-
-      {document?.ngay_ban_hanh && (
-        <div>
-          <p className="text-sm font-semibold text-gray-600">Ngày ban hành</p>
-          <p className="text-gray-900">{new Date(document.ngay_ban_hanh).toLocaleDateString('vi-VN')}</p>
-        </div>
-      )}
-
-      {document?.ngay_hieu_luc && (
-        <div>
-          <p className="text-sm font-semibold text-gray-600">Ngày hiệu lực</p>
-          <p className="text-gray-900">{new Date(document.ngay_hieu_luc).toLocaleDateString('vi-VN')}</p>
-        </div>
-      )}
-
-      {document?.ngay_het_hieu_luc && (
-        <div>
-          <p className="text-sm font-semibold text-gray-600">Ngày hết hiệu lực</p>
-          <p className="text-gray-900">{new Date(document.ngay_het_hieu_luc).toLocaleDateString('vi-VN')}</p>
-        </div>
-      )}
-
-      {document?.co_quan_ban_hanh && (
-        <div>
-          <p className="text-sm font-semibold text-gray-600">Cơ quan ban hành</p>
-          <p className="text-gray-900">{document.co_quan_ban_hanh}</p>
-        </div>
-      )}
-    </div>
-  );
-
-  const renderRelatedDocuments = () => (
-    <div className="space-y-2">
-      {relatedDocs.map((doc) => (
-        <Link
-          key={doc.id}
-          href={`/documents/${doc.id}`}
-          className="flex items-center gap-3 rounded-lg p-3 hover:bg-gray-100 transition-colors"
-        >
-          <FileText className="h-4 w-4 text-gray-400 flex-shrink-0" />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-gray-900 truncate">{doc.title}</p>
-            <span className={`text-xs ${getStatusColor(doc.tinh_trang_hieu_luc)}`}>
-              {doc.tinh_trang_hieu_luc}
-            </span>
-          </div>
-        </Link>
-      ))}
-    </div>
-  );
-
-  const renderTabContent = (tab: DocumentTab) => {
-    if (!document) return null;
-
-    switch (tab.tab_key) {
-      case 'thuoc-tinh':
-        return renderMetadataContent();
-      case 'vb-lien-quan':
-        return relatedDocs.length > 0 ? (
-          renderRelatedDocuments()
-        ) : (
-          <p className="text-sm text-gray-500">Chưa có văn bản liên quan.</p>
-        );
-      case 'tai-van-ban':
-        return (
-          <div className="space-y-4">
-            <div className="rounded-lg bg-gray-50 p-4 text-sm text-gray-700">
-              <p className="font-semibold mb-2">Tệp đính kèm</p>
-              {document.file_url ? (
-                <div className="flex items-center gap-3">
-                  <File className="h-4 w-4 text-gray-500" />
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:gap-4">
-                    <span className="truncate max-w-xs sm:max-w-md">{document.file_name || 'Không có tên tệp'}</span>
-                    <a href={document.file_url} target="_blank" rel="noopener noreferrer">
-                      <Button variant="outline" size="sm">
-                        <Download className="h-4 w-4 mr-2" />
-                        Mở tệp
-                      </Button>
-                    </a>
-                  </div>
-                </div>
-              ) : (
-                <p>Chưa có tệp đính kèm.</p>
-              )}
-            </div>
-
-            {document.file_url && (
-              <div className="rounded-lg border border-gray-200 bg-white p-4">
-                <FilePreview
-                  doc={document}
-                  textPreview={textPreview}
-                  isPreviewLoading={isPreviewLoading}
-                  previewError={previewError}
-                />
-              </div>
-            )}
-          </div>
-        );
-      case 'toan-van':
-        return (
-          <div className="space-y-4">
-            {(tab.content || document.content) && (
-              <div className="prose prose-sm max-w-none">
-                <p className="whitespace-pre-wrap text-gray-700">{tab.content || document.content}</p>
-              </div>
-            )}
-            {document.file_url && (
-              <div className="rounded-lg border border-gray-200 bg-white p-4">
-                <FilePreview
-                  doc={document}
-                  textPreview={textPreview}
-                  isPreviewLoading={isPreviewLoading}
-                  previewError={previewError}
-                />
-              </div>
-            )}
-          </div>
-        );
-      default:
-        return (
-          <div className="prose prose-sm max-w-none">
-            <p className="whitespace-pre-wrap text-gray-700">
-              {tab.content || 'Chưa có nội dung cho thẻ này.'}
-            </p>
-          </div>
-        );
-    }
+  const formatDate = (dateString: string) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('vi-VN', { year: 'numeric', month: 'long', day: 'numeric' });
   };
+
+  const [relatedDocs, setRelatedDocs] = useState<any[]>([]);
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="min-h-screen bg-white">
         <Navbar />
-        <div className="mx-auto max-w-4xl px-4 py-8 text-center">
+        <div className="mx-auto max-w-5xl px-4 py-8 text-center">
           <p className="text-gray-600">Đang tải...</p>
         </div>
       </div>
@@ -403,9 +194,9 @@ export default function DocumentDetailPage() {
 
   if (!document) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="min-h-screen bg-white">
         <Navbar />
-        <div className="mx-auto max-w-4xl px-4 py-8 text-center">
+        <div className="mx-auto max-w-5xl px-4 py-8 text-center">
           <p className="text-gray-600">Không tìm thấy văn bản</p>
           <Link href="/documents">
             <Button className="mt-4">Quay lại tìm kiếm</Button>
@@ -415,169 +206,175 @@ export default function DocumentDetailPage() {
     );
   }
 
-  const baseTabs: DocumentTab[] = documentTabs.length > 0
-    ? documentTabs
-    : [{
-      id: 'default-toan-van',
-      document_id: docId,
-      tab_key: 'toan-van',
-      title: 'Toàn văn',
-      content: document.content || 'Không có nội dung',
-      sort_order: 0,
-    }];
-
-  const hasAttributesTab = baseTabs.some((tab) => tab.tab_key === 'thuoc-tinh');
-  const hasFileTab = baseTabs.some((tab) => tab.tab_key === 'tai-van-ban');
-  const hasRelatedTab = baseTabs.some((tab) => tab.tab_key === 'vb-lien-quan');
-
-  const generatedTabs: DocumentTab[] = [];
-
-  if (!hasAttributesTab) {
-    generatedTabs.push({
-      id: 'generated-attributes',
-      document_id: docId,
-      tab_key: 'thuoc-tinh',
-      title: 'Thuộc tính',
-      content: null,
-      sort_order: 98,
-    });
-  }
-
-  if (document.file_url && !hasFileTab) {
-    generatedTabs.push({
-      id: 'generated-file',
-      document_id: docId,
-      tab_key: 'tai-van-ban',
-      title: 'Tải văn bản',
-      content: null,
-      sort_order: 99,
-    });
-  }
-
-  if (relatedDocs.length > 0 && !hasRelatedTab) {
-    generatedTabs.push({
-      id: 'generated-related',
-      document_id: docId,
-      tab_key: 'vb-lien-quan',
-      title: 'VB liên quan',
-      content: null,
-      sort_order: 100,
-    });
-  }
-
-  const tabsToRender = [...baseTabs, ...generatedTabs].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-  const initialTab = tabsToRender[0]?.tab_key || 'notes';
-
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-white">
       <Navbar />
 
-      <div className="mx-auto max-w-8xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex-1">
-              <div className="mb-3 flex flex-wrap gap-2">
-                <span className="inline-block rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-600">
-                  {document.categories?.name || 'Không xác định'}
-                </span>
-                <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${getStatusColor(document.tinh_trang_hieu_luc)}`}>
-                  {document.tinh_trang_hieu_luc}
-                </span>
-              </div>
-              <h1 className="text-3xl font-bold text-gray-900 mb-2">{document.title}</h1>
-              <p className="text-gray-600">{document.description}</p>
-            </div>
-            
-            {/* Action Buttons */}
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button
-                variant={isBookmarked ? 'default' : 'outline'}
-                size="sm"
-                onClick={toggleBookmark}
-                disabled={!user}
-              >
-                <BookmarkIcon className="h-4 w-4 mr-2" />
-                {isBookmarked ? 'Đã lưu' : 'Lưu'}
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+        {/* Top Action Buttons */}
+        <div className="flex flex-wrap gap-2 mb-6 pb-4 border-b">
+          <Button variant="outline" size="sm" className="flex items-center gap-2">
+            <FileText className="h-4 w-4" />
+            Mục lục
+          </Button>
+          <Button variant="outline" size="sm" className="flex items-center gap-2">
+            {document.so_hieu}
+          </Button>
+          <Button variant="outline" size="sm" className="flex items-center gap-2">
+            Số hiệu VB
+          </Button>
+          <Button 
+            variant={isBookmarked ? 'default' : 'outline'} 
+            size="sm" 
+            onClick={toggleBookmark}
+            disabled={!user}
+            className="flex items-center gap-2"
+          >
+            <Bookmark className="h-4 w-4" />
+            {isBookmarked ? 'Đã lưu' : 'Lưu'}
+          </Button>
+          {document.file_url && (
+            <a href={document.file_url} target="_blank" rel="noopener noreferrer">
+              <Button variant="outline" size="sm" className="flex items-center gap-2">
+                <Download className="h-4 w-4" />
+                Tải VB
               </Button>
-              
-              {/* {document.file_url && (
-                <a href={document.file_url} target="_blank" rel="noopener noreferrer">
-                  <Button variant="outline" size="sm">
-                    <Download className="h-4 w-4 mr-2" />
-                    Tải xuống
-                  </Button>
-                </a>
-              )} */}
-            </div>
-          </div>
+            </a>
+          )}
         </div>
 
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+          <Card>
+            <CardContent className="pt-6">
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-semibold text-gray-600">Số hiệu</label>
+                  <p className="text-gray-900 mt-1">{document.so_hieu}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-semibold text-gray-600">Ngày ban hành</label>
+                  <p className="text-gray-900 mt-1">{formatDate(document.ngay_ban_hanh)}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-semibold text-gray-600">Ngày hiệu lực</label>
+                  <p className="text-gray-900 mt-1">{formatDate(document.ngay_hieu_luc)}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-semibold text-gray-600">Ngày hết hiệu lực</label>
+                  <p className="text-gray-900 mt-1">{document.ngay_het_hieu_luc ? formatDate(document.ngay_het_hieu_luc) : 'Chưa có'}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
-        <Tabs defaultValue={initialTab} className="mb-8">
-          <TabsList className="flex w-full flex-wrap gap-2">
-            {tabsToRender.map((tab) => (
-              <TabsTrigger key={tab.id} value={tab.tab_key}>
-                {tab.title}
-              </TabsTrigger>
-            ))}
-            <TabsTrigger value="notes">Ghi chú ({notes.length})</TabsTrigger>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-semibold text-gray-600">Loại văn bản</label>
+                  <p className="text-gray-900 mt-1">{document.loai_van_ban}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-semibold text-gray-600">Cơ quan ban hành</label>
+                  <p className="text-gray-900 mt-1">{document.co_quan_ban_hanh}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-semibold text-gray-600">Danh mục pháp luật</label>
+                  <p className="text-gray-900 mt-1">{document.categories?.name}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-semibold text-gray-600">Tình trạng hiệu lực</label>
+                  <div className={`mt-1 inline-block px-3 py-1 rounded border text-sm font-medium ${getStatusColor(document.tinh_trang_hieu_luc)}`}>
+                    {document.tinh_trang_hieu_luc}
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Tabs defaultValue="noi-dung" className="mb-8">
+          <TabsList className="grid w-full grid-cols-4 bg-gray-100">
+            <TabsTrigger value="noi-dung">Nội dung</TabsTrigger>
+            <TabsTrigger value="trang-thai">Tình trạng</TabsTrigger>
+            <TabsTrigger value="ghi-chu">Ghi chú ({notes.length})</TabsTrigger>
+            <TabsTrigger value="tham-chieu">Tham chiếu</TabsTrigger>
           </TabsList>
 
-          {tabsToRender.map((tab) => (
-            <TabsContent key={tab.id} value={tab.tab_key} className="mt-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle>{tab.title}</CardTitle>
-                  {tab.tab_key === 'toan-van' && document.description && (
-                    <CardDescription>{document.description}</CardDescription>
-                  )}
-                </CardHeader>
-                <CardContent className="pt-4">
-                  {renderTabContent(tab)}
-                </CardContent>
-              </Card>
-            </TabsContent>
-          ))}
+          <TabsContent value="noi-dung" className="mt-4">
+            <Card>
+              <CardContent className="pt-6">
+                {document.file_url ? (
+                  <div className="space-y-4">
+                    <div className="rounded-lg bg-gray-50 p-6 text-center border-2 border-dashed border-gray-300">
+                      <FileText className="mx-auto h-12 w-12 text-gray-400 mb-2" />
+                      <p className="text-sm text-gray-600 mb-4">Tệp: {document.file_name}</p>
+                      <a href={document.file_url} target="_blank" rel="noopener noreferrer">
+                        <Button>
+                          <Eye className="h-4 w-4 mr-2" />
+                          Xem tệp
+                        </Button>
+                      </a>
+                    </div>
+                    {document.content && (
+                      <div className="prose prose-sm max-w-none">
+                        <div className="bg-white p-4 rounded border whitespace-pre-wrap text-gray-700 leading-relaxed">
+                          {document.content}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="bg-white p-4 rounded border whitespace-pre-wrap text-gray-700 leading-relaxed">
+                    {document.content || 'Không có nội dung'}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-          {/* Notes Tab */}
-          <TabsContent value="notes" className="mt-4">
+          <TabsContent value="trang-thai" className="mt-4">
+            <Card>
+              <CardContent className="pt-6">
+                <div className={`border-l-4 p-4 rounded ${getStatusColor(document.tinh_trang_hieu_luc)}`}>
+                  <h3 className="font-semibold mb-2">Tình trạng hiệu lực</h3>
+                  <p className="mb-3">{document.tinh_trang_hieu_luc}</p>
+                  <div className="space-y-2 text-sm">
+                    <p><strong>Ngày hiệu lực:</strong> {formatDate(document.ngay_hieu_luc)}</p>
+                    {document.ngay_het_hieu_luc && (
+                      <p><strong>Ngày hết hiệu lực:</strong> {formatDate(document.ngay_het_hieu_luc)}</p>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="ghi-chu" className="mt-4">
             <Card>
               <CardContent className="pt-6">
                 {user ? (
                   <div className="space-y-4">
-                    <div className="flex gap-2">
+                    <div className="space-y-2">
                       <textarea
                         value={newNote}
                         onChange={(e) => setNewNote(e.target.value)}
                         placeholder="Thêm ghi chú..."
-                        className="flex-1 rounded-lg border border-gray-300 p-2 text-sm focus:border-blue-500 focus:ring-blue-500"
+                        className="w-full rounded-lg border border-gray-300 p-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                         rows={3}
                       />
+                      <Button onClick={addNote} disabled={!newNote.trim()} className="w-full">
+                        <MessageCircle className="h-4 w-4 mr-2" />
+                        Thêm ghi chú
+                      </Button>
                     </div>
-                    <Button onClick={addNote} disabled={!newNote.trim()}>
-                      <MessageCircle className="h-4 w-4 mr-2" />
-                      Thêm ghi chú
-                    </Button>
 
-                    <div className="space-y-3 mt-6 border-t pt-4">
+                    <div className="space-y-3 border-t pt-4">
                       {notes.length > 0 ? (
                         notes.map((note) => (
-                          <div key={note.id} className="rounded-lg border border-gray-200 p-3">
+                          <div key={note.id} className="rounded-lg border border-gray-200 p-3 bg-gray-50">
                             <p className="text-sm text-gray-700">{note.content}</p>
-                            <div className="flex justify-between items-center mt-2">
-                              <p className="text-xs text-gray-500">
-                                {new Date(note.created_at).toLocaleDateString('vi-VN')}
-                              </p>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => deleteNote(note.id)}
-                                className="text-red-600 hover:text-red-700"
-                              >
-                                Xóa
-                              </Button>
-                            </div>
+                            <p className="text-xs text-gray-500 mt-2">{formatDate(note.created_at)}</p>
                           </div>
                         ))
                       ) : (
@@ -596,84 +393,16 @@ export default function DocumentDetailPage() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          <TabsContent value="tham-chieu" className="mt-4">
+            <Card>
+              <CardContent className="pt-6">
+                <p className="text-sm text-gray-600">Không có tham chiếu khác</p>
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
-
-
-        {/* Related Documents */}
-        {!hasRelatedTab && relatedDocs.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Văn bản liên quan</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {renderRelatedDocuments()}
-            </CardContent>
-          </Card>
-        )}
       </div>
     </div>
   );
-}
-
-
-interface FilePreviewProps {
-  doc: Document;
-  textPreview: string;
-  isPreviewLoading: boolean;
-  previewError: string;
-}
-
-function FilePreview({ doc, textPreview, isPreviewLoading, previewError }: FilePreviewProps) {
-  const extension = getFileExtension(doc.file_name || doc.file_url);
-  const fileUrl = doc.file_url;
-  const isImageType = imageExtensions.includes(extension);
-  const isPdf = extension === 'pdf';
-  const isTextType = textExtensions.includes(extension);
-  const canUseGoogleViewer = googleViewerExtensions.includes(extension);
-  const googleViewerUrl = `https://docs.google.com/gview?url=${encodeURIComponent(fileUrl)}&embedded=true`;
-
-  if (isImageType) {
-    return (
-      <div className="flex justify-center">
-        <img src={fileUrl} alt={doc.file_name || 'Tài liệu'} className="max-h-[600px] rounded-lg shadow" />
-      </div>
-    );
-  }
-
-  if (isPdf) {
-    return (
-      <iframe
-        src={fileUrl}
-        className="h-[800px] w-full rounded-lg border"
-        title={doc.file_name || 'PDF preview'}
-      />
-    );
-  }
-
-  if (isTextType) {
-    return (
-      <div className="h-96 overflow-auto rounded-lg bg-slate-50 p-4 font-mono text-sm text-gray-800">
-        {isPreviewLoading && <p className="text-gray-500">Đang tải nội dung tệp...</p>}
-        {!isPreviewLoading && previewError && <p className="text-red-600">{previewError}</p>}
-        {!isPreviewLoading && !previewError && textPreview && (
-          <pre className="whitespace-pre-wrap">{textPreview}</pre>
-        )}
-        {!isPreviewLoading && !previewError && !textPreview && (
-          <p className="text-gray-500">Không có nội dung để hiển thị.</p>
-        )}
-      </div>
-    );
-  }
-
-  if (canUseGoogleViewer) {
-    return (
-      <iframe
-        src={googleViewerUrl}
-        className="h-[800px] w-full rounded-lg border"
-        title={doc.file_name || 'File preview'}
-      />
-    );
-  }
-
-  return <p className="text-sm text-gray-600">Không thể xem trước loại tệp này. Bạn có thể tải tệp để xem chi tiết.</p>;
 }

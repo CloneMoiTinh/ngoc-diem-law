@@ -31,7 +31,6 @@ interface Document {
   content: string;
   file_url: string;
   file_name: string;
-  file_public_id?: string | null;
   uploaded_by: string;
 }
 
@@ -40,12 +39,6 @@ interface DocumentFormProps {
   onClose: () => void;
   onSuccess: () => void;
 }
-
-const CLOUDINARY_CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-const CLOUDINARY_UPLOAD_PRESET =
-  process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'ngocdiem_law';
-
-const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
 
 const fetcher = async () => {
   const supabase = createClient();
@@ -89,7 +82,6 @@ export default function DocumentForm({ document, onClose, onSuccess }: DocumentF
     content: document?.content || '',
     file_url: document?.file_url || '',
     file_name: document?.file_name || '',
-    file_public_id: document?.file_public_id || '',
   });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -101,52 +93,39 @@ export default function DocumentForm({ document, onClose, onSuccess }: DocumentF
     setUploadSuccess(null);
 
     try {
-      if (!CLOUDINARY_CLOUD_NAME) {
-        throw new Error('Thiếu cấu hình Cloudinary. Vui lòng kiểm tra biến môi trường.');
-      }
-
-      if (file.size > MAX_FILE_SIZE_BYTES) {
-        throw new Error('Tệp vượt quá dung lượng tối đa 50MB');
-      }
-
       const uploadData = new FormData();
       uploadData.append('file', file);
-      uploadData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+      
+      console.log('[v0] Starting file upload:', file.name);
+      
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: uploadData,
+      });
 
-      console.log(' Starting direct Cloudinary upload:', file.name);
-
-      const response = await fetch(
-        `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/raw/upload`,
-        {
-          method: 'POST',
-          body: uploadData,
-        }
-      );
-
-      console.log(' Upload response status:', response.status);
+      console.log('[v0] Upload response status:', response.status);
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         const errorMessage = errorData.error || 'Upload failed';
-        console.error(' Upload error response:', errorMessage);
+        console.error('[v0] Upload error response:', errorMessage);
         throw new Error(errorMessage);
       }
 
       const data = await response.json();
-      console.log(' Upload successful:', data.secure_url);
+      console.log('[v0] Upload successful:', data.secure_url);
       
       setFormData((prev) => ({
         ...prev,
         file_url: data.secure_url,
         file_name: file.name,
-        file_public_id: data.public_id || '',
         content: data.secure_url,
       }));
       
       setUploadSuccess(`Tải lên thành công: ${file.name}`);
       setTimeout(() => setUploadSuccess(null), 3000);
     } catch (error) {
-      console.error(' Upload error:', error);
+      console.error('[v0] Upload error:', error);
       setUploadError(error instanceof Error ? error.message : 'Lỗi khi tải lên tệp. Vui lòng thử lại.');
     } finally {
       setUploading(false);
@@ -188,7 +167,6 @@ export default function DocumentForm({ document, onClose, onSuccess }: DocumentF
         content: formData.content.trim() || null,
         file_url: formData.file_url || null,
         file_name: formData.file_name || null,
-        file_public_id: formData.file_public_id || null,
         uploaded_by: user.id,
       };
 
@@ -215,7 +193,7 @@ export default function DocumentForm({ document, onClose, onSuccess }: DocumentF
         onSuccess();
       }, 1500);
     } catch (error) {
-      console.error(' Save error:', error);
+      console.error('[v0] Save error:', error);
       setSaveError(error instanceof Error ? error.message : 'Lỗi khi lưu tài liệu');
     } finally {
       setLoading(false);

@@ -16,7 +16,6 @@ interface Document {
   category_id: string;
   file_name: string;
   file_size: number;
-  file_public_id?: string | null;
   created_at: string;
   so_hieu: string;
   ngay_ban_hanh: string;
@@ -41,7 +40,6 @@ export default function DocumentManagement() {
   const [showForm, setShowForm] = useState(false);
   const [editingDoc, setEditingDoc] = useState<Document | null>(null);
   const [search, setSearch] = useState('');
-  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const filteredDocs = documents.filter((doc: Document) =>
     doc.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -49,35 +47,12 @@ export default function DocumentManagement() {
     doc.loai_van_ban?.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleDelete = async (doc: Document) => {
+  const handleDelete = async (id: string) => {
     if (!confirm('Bạn có chắc chắn muốn xóa tài liệu này?')) return;
 
     const supabase = createClient();
-    setDeletingId(doc.id);
-
-    try {
-      if (doc.file_public_id) {
-        const response = await fetch('/api/cloudinary/delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ publicId: doc.file_public_id, resourceType: 'raw' }),
-        });
-
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.error || 'Không thể xóa tệp trên Cloudinary');
-        }
-      }
-
-      const { error } = await supabase.from('documents').delete().eq('id', doc.id);
-      if (error) throw error;
-      mutate();
-    } catch (error) {
-      console.error(' Delete document error:', error);
-      alert(error instanceof Error ? error.message : 'Lỗi khi xóa tài liệu');
-    } finally {
-      setDeletingId(null);
-    }
+    await supabase.from('documents').delete().eq('id', id);
+    mutate();
   };
 
   const getStatusColor = (status: string) => {
@@ -176,8 +151,7 @@ export default function DocumentManagement() {
                       <Button
                         variant="destructive"
                         size="sm"
-                        onClick={() => handleDelete(doc)}
-                        disabled={deletingId === doc.id}
+                        onClick={() => handleDelete(doc.id)}
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>

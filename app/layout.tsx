@@ -7,8 +7,9 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: 'Ngọc Diễm Law - Thư Viện Pháp Luật Việt Nam',
+  title: 'Ngọc Diêm Law - Thư Viện Pháp Luật Việt Nam',
   description: 'Tra cứu pháp luật, luật sư tư vấn, và tài liệu pháp lý đầy đủ nhất tại Việt Nam',
+  generator: 'v0.app',
   icons: {
     icon: [
       {

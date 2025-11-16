@@ -4,7 +4,6 @@ import { Search, BookMarked, Scale, FileText, Loader2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import Navbar from '@/components/navbar';
 
 interface Document {
   id: string;
@@ -19,9 +18,6 @@ interface Document {
 
 export default async function HomePage() {
   const supabase = await createClient();
-
-  // Get user session
-  const { data: { user } } = await supabase.auth.getUser();
 
   // Fetch recent documents (last 6)
   const { data: recentDocs, error: docsError } = await supabase
@@ -70,14 +66,31 @@ export default async function HomePage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
       {/* Navigation */}
-      <Navbar/>
+      <nav className="sticky top-0 z-50 border-b bg-white shadow-sm">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex h-16 items-center justify-between">
+            <Link href="/" className="flex items-center gap-2 font-bold text-lg">
+              <Scale className="h-6 w-6 text-blue-600" />
+              <span className="text-blue-600">Ngọc Diêm Law</span>
+            </Link>
+            <div className="flex items-center gap-2">
+              <Link href="/auth/login">
+                <Button variant="outline">Đăng nhập</Button>
+              </Link>
+              <Link href="/auth/sign-up">
+                <Button>Đăng ký</Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </nav>
 
       {/* Hero Section */}
       <section className="border-b bg-gradient-to-r from-blue-50 to-indigo-50 py-12 md:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="space-y-6 text-center">
             <h1 className="text-3xl font-bold text-gray-900 md:text-5xl">
-              Thư Viện Pháp Luật Ngọc Diễm
+              Thư Viện Pháp Luật Ngọc Diêm
             </h1>
             <p className="mx-auto max-w-2xl text-lg text-gray-600">
               Truy cập hơn 2000+ văn bản pháp luật Việt Nam, được cập nhật hàng ngày. Tìm kiếm, tra cứu và tư vấn pháp lý miễn phí.
@@ -259,7 +272,7 @@ export default async function HomePage() {
             </div>
           </div>
           <div className="mt-8 border-t border-gray-800 pt-8 text-center text-sm">
-            <p>&copy; 2025 Ngọc Diễm Law. All rights reserved.</p>
+            <p>&copy; 2025 Ngọc Diêm Law. All rights reserved.</p>
           </div>
         </div>
       </footer>
